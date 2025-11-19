@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>傲气雄鹰 - 工作测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+        
+        .container {
+            text-align: center;
+            color: #00ffff;
+        }
+        
+        .status {
+            margin: 20px 0;
+            padding: 10px;
+            background: #001122;
+            border: 1px solid #0066cc;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .error { color: #ff6666; }
+        .success { color: #66ff66; }
+        .warning { color: #ffff66; }
+        
+        #gameCanvas {
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff;
+            display: block;
+            margin: 20px auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 傲气雄鹰 - 工作测试</h1>
+        <div id="status" class="status">正在初始化游戏...</div>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div class="status">
+            <div>操作: 方向键/WASD移动 | 空格键射击 | P键暂停</div>
+            <div id="debugInfo">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        // 简化的游戏测试版本
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const status = document.getElementById('status');
+        const debugInfo = document.getElementById('debugInfo');
+        
+        let gameState = 'loading';
+        let frameCount = 0;
+        let lastTime = 0;
+        let fps = 0;
+        
+        // 简化的游戏对象
+        class SimpleGame {
+            constructor() {
+                this.width = 800;
+                this.height = 600;
+                this.state = 'playing';
+                this.score = 0;
+                this.player = null;
+                this.enemies = [];
+                this.bullets = [];
+                this.particles = [];
+                this.powerups = [];
+                this.keys = {};
+                this.backgroundOffset = 0;
+                
+                this.init();
+            }
+            
+            init() {
+                this.player = new SimplePlayer(this.width / 2, this.height - 100);
+                this.spawnEnemies();
+                this.setupControls();
+                gameState = 'playing';
+                status.innerHTML = '<span class="success">游戏初始化成功！</span>';
+            }
+            
+            setupControls() {
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.code] = true;
+                    if (e.code === 'Space') e.preventDefault();
+                    if (e.code === 'KeyP') {
+                        this.state = this.state === 'playing' ? 'paused' : 'playing';
+                    }
+                });
+                
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.code] = false;
+                });
+            }
+            
+            spawnEnemies() {
+                // 定期生成敌机
+                if (Math.random() < 0.02) {
+                    this.enemies.push(new SimpleEnemy(
+                        Math.random() * (this.width - 40) + 20,
+                        -40,
+                        'basic'
+                    ));
+                }
+            }
+            
+            update(deltaTime) {
+                if (this.state !== 'playing') return;
+                
+                frameCount++;
+                this.backgroundOffset += 1;
+                if (this.backgroundOffset >= this.height) {
+                    this.backgroundOffset = 0;
+                }
+                
+                // 更新玩家
+                if (this.player) {
+                    this.player.update(this.keys);
+                    this.player.shoot(this.bullets);
+                }
+                
+                // 更新敌机
+                this.enemies.forEach(enemy => enemy.update());
+                this.enemies = this.enemies.filter(enemy => !enemy.destroyed && enemy.y < this.height + 50);
+                
+                // 更新子弹
+                this.bullets.forEach(bullet => bullet.update());
+                this.bullets = this.bullets.filter(bullet => !bullet.destroyed && bullet.y > -10);
+                
+                // 更新粒子
+                this.particles.forEach(particle => particle.update());
+                this.particles = this.particles.filter(particle => !particle.destroyed);
+                
+                // 生成新敌机
+                this.spawnEnemies();
+                
+                // 碰撞检测
+                this.checkCollisions();
+                
+                // 随机生成道具
+                if (Math.random() < 0.005) {
+                    this.powerups.push(new SimplePowerup(
+                        Math.random() * (this.width - 30) + 15,
+                        -30,
+                        ['weapon', 'shield', 'health', 'score'][Math.floor(Math.random() * 4)]
+                    ));
+                }
+                
+                // 更新道具
+                this.powerups.forEach(powerup => powerup.update());
+                this.powerups = this.powerups.filter(powerup => !powerup.destroyed && powerup.y < this.height + 30);
+            }
+            
+            checkCollisions() {
+                // 玩家子弹击中敌机
+                this.bullets.forEach(bullet => {
+                    if (bullet.owner === 'player') {
+                        this.enemies.forEach(enemy => {
+                            if (this.checkCollision(bullet, enemy)) {
+                                bullet.destroyed = true;
+                                enemy.health -= bullet.damage;
+                                
+                                if (enemy.health <= 0) {
+                                    enemy.destroyed = true;
+                                    this.score += enemy.score;
+                                    this.createExplosion(enemy.x + enemy.width/2, enemy.y + enemy.height/2);
+                                }
+                            }
+                        });
+                    }
+                });
+                
+                // 玩家收集道具
+                this.powerups.forEach(powerup => {
+                    if (this.player && this.checkCollision(powerup, this.player)) {
+                        powerup.apply(this.player);
+                        powerup.destroyed = true;
+                        if (powerup.type === 'score') {
+                            this.score += powerup.value;
+                        }
+                    }
+                });
+            }
+            
+            checkCollision(obj1, obj2) {
+                return obj1.x < obj2.x + obj2.width &&
+                       obj1.x + obj1.width > obj2.x &&
+                       obj1.y < obj2.y + obj2.height &&
+                       obj1.y + obj1.height > obj2.y;
+            }
+            
+            createExplosion(x, y) {
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2;
+                    const speed = Math.random() * 3 + 2;
+                    this.particles.push(new SimpleParticle(
+                        x, y,
+                        Math.cos(angle) * speed,
+                        Math.sin(angle) * speed,
+                        ['#ff6600', '#ff9900', '#ffcc00'][Math.floor(Math.random() * 3)],
+                        20 + Math.random() * 20
+                    ));
+                }
+            }
+            
+            render() {
+                // 清空画布
+                ctx.clearRect(0, 0, this.width, this.height);
+                
+                // 绘制背景
+                this.drawBackground();
+                
+                // 绘制粒子
+                this.particles.forEach(particle => particle.render(ctx));
+                
+                // 绘制道具
+                this.powerups.forEach(powerup => powerup.render(ctx));
+                
+                // 绘制玩家
+                if (this.player) {
+                    this.player.render(ctx);
+                }
+                
+                // 绘制敌机
+                this.enemies.forEach(enemy => enemy.render(ctx));
+                
+                // 绘制子弹
+                this.bullets.forEach(bullet => bullet.render(ctx));
+                
+                // 绘制UI
+                this.drawUI();
+            }
+            
+            drawBackground() {
+                // 渐变背景
+                const gradient = ctx.createLinearGradient(0, 0, 0, this.height);
+                gradient.addColorStop(0, '#001122');
+                gradient.addColorStop(0.5, '#003366');
+                gradient.addColorStop(1, '#001144');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, this.width, this.height);
+                
+                // 星星
+                ctx.fillStyle = '#ffffff';
+                for (let i = 0; i < 50; i++) {
+                    const x = (i * 37) % this.width;
+                    const y = (i * 73 + this.backgroundOffset) % this.height;
+                    const size = (i % 3) + 1;
+                    ctx.fillRect(x, y, size, size);
+                }
+                
+                // 地面轮廓
+                ctx.strokeStyle = '#003366';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, this.height - 50);
+                for (let x = 0; x <= this.width; x += 50) {
+                    const y = this.height - 50 - Math.sin(x * 0.02) * 20;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+            
+            drawUI() {
+                // 分数
+                ctx.fillStyle = '#00ffff';
+                ctx.font = 'bold 20px Arial';
+                ctx.fillText(`分数: ${this.score}`, 10, 30);
+                
+                // 生命值
+                if (this.player) {
+                    ctx.fillText(`生命: ${this.player.health}`, 10, 60);
+                    ctx.fillText(`武器: ${this.player.weaponLevel}`, 10, 90);
+                }
+                
+                // 暂停提示
+                if (this.state === 'paused') {
+                    ctx.fillStyle = '#ffff00';
+                    ctx.font = 'bold 48px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('暂停', this.width / 2, this.height / 2);
+                    ctx.textAlign = 'left';
+                }
+            }
+        }
+        
+        // 简化的玩家类
+        class SimplePlayer {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 40;
+                this.height = 50;
+                this.speed = 5;
+                this.health = 100;
+                this.weaponLevel = 1;
+                this.shootCooldown = 0;
+                this.maxShootCooldown = 8;
+                this.destroyed = false;
+            }
+            
+            update(keys) {
+                let dx = 0;
+                let dy = 0;
+                
+                if (keys['ArrowLeft'] || keys['KeyA']) dx -= this.speed;
+                if (keys['ArrowRight'] || keys['KeyD']) dx += this.speed;
+                if (keys['ArrowUp'] || keys['KeyW']) dy -= this.speed;
+                if (keys['ArrowDown'] || keys['KeyS']) dy += this.speed;
+                
+                if (dx !== 0 && dy !== 0) {
+                    dx *= 0.707;
+                    dy *= 0.707;
+                }
+                
+                this.x += dx;
+                this.y += dy;
+                
+                // 边界限制
+                this.x = Math.max(20, Math.min(800 - this.width - 20, this.x));
+                this.y = Math.max(20, Math.min(600 - this.height - 20, this.y));
+                
+                if (this.shootCooldown > 0) {
+                    this.shootCooldown--;
+                }
+            }
+            
+            shoot(bullets) {
+                if (this.shootCooldown <= 0 && !this.destroyed) {
+                    const bulletSpeed = 8;
+                    const bulletDamage = 10 + (this.weaponLevel - 1) * 5;
+                    
+                    if (this.weaponLevel === 1) {
+                        bullets.push(new SimpleBullet(
+                            this.x + this.width / 2 - 2,
+                            this.y,
+                            0,
+                            -bulletSpeed,
+                            bulletDamage,
+                            'player',
+                            '#00ffff'
+                        ));
+                    } else {
+                        // 多级武器
+                        for (let i = 0; i < this.weaponLevel; i++) {
+                            const offsetX = (i - (this.weaponLevel - 1) / 2) * 10;
+                            bullets.push(new SimpleBullet(
+                                this.x + this.width / 2 + offsetX,
+                                this.y,
+                                0,
+                                -bulletSpeed,
+                                bulletDamage,
+                                'player',
+                                '#00ffff'
+                            ));
+                        }
+                    }
+                    
+                    this.shootCooldown = this.maxShootCooldown;
+                }
+            }
+            
+            render(ctx) {
+                // 绘制玩家飞机
+                const centerX = this.x + this.width / 2;
+                const centerY = this.y + this.height / 2;
+                
+                // 机身
+                ctx.fillStyle = '#0099ff';
+                ctx.fillRect(centerX - 4, this.y, 8, this.height);
+                
+                // 机翼
+                ctx.fillStyle = '#0066cc';
+                ctx.fillRect(this.x, centerY - 10, this.width, 20);
+                
+                // 驾驶舱
+                ctx.fillStyle = '#00ffff';
+                ctx.fillRect(centerX - 6, this.y + 5, 12, 15);
+                
+                // 引擎火焰
+                const flameSize = 3 + Math.sin(Date.now() * 0.01) * 2;
+                ctx.fillStyle = '#ff6600';
+                ctx.fillRect(centerX - 8, this.y + this.height, 6, flameSize);
+                ctx.fillRect(centerX + 2, this.y + this.height, 6, flameSize);
+            }
+        }
+        
+        // 简化的敌机类
+        class SimpleEnemy {
+            constructor(x, y, type = 'basic') {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.width = 30;
+                this.height = 30;
+                this.speed = 2;
+                this.health = 20;
+                this.score = 100;
+                this.destroyed = false;
+                this.bulletDamage = 10;
+            }
+            
+            update() {
+                this.y += this.speed;
+                
+                if (this.y > 650) {
+                    this.destroyed = true;
+                }
+                
+                if (this.health <= 0) {
+                    this.destroyed = true;
+                }
+            }
+            
+            render(ctx) {
+                const centerX = this.x + this.width / 2;
+                const centerY = this.y + this.height / 2;
+                
+                // 机身
+                ctx.fillStyle = '#ff4444';
+                ctx.fillRect(centerX - 6, this.y, 12, this.height);
+                
+                // 机翼
+                ctx.fillStyle = '#cc0000';
+                ctx.fillRect(this.x, centerY - 8, this.width, 16);
+                
+                // 驾驶舱
+                ctx.fillStyle = '#ff6666';
+                ctx.fillRect(centerX - 4, this.y + this.height - 12, 8, 8);
+                
+                // 引擎
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(centerX - 8, this.y - 5, 6, 5);
+                ctx.fillRect(centerX + 2, this.y - 5, 6, 5);
+            }
+        }
+        
+        // 简化的子弹类
+        class SimpleBullet {
+            constructor(x, y, vx, vy, damage, owner, color = '#ffffff') {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.damage = damage;
+                this.owner = owner;
+                this.color = color;
+                this.destroyed = false;
+                this.width = 4;
+                this.height = 8;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                if (this.x < -10 || this.x > 810 || this.y < -10 || this.y > 610) {
+                    this.destroyed = true;
+                }
+            }
+            
+            render(ctx) {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x - this.width/2, this.y - this.height/2, this.width, this.height);
+                
+                // 发光效果
+                ctx.save();
+                ctx.globalAlpha = 0.3;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.width * 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // 简化的道具类
+        class SimplePowerup {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.width = 20;
+                this.height = 20;
+                this.speed = 2;
+                this.destroyed = false;
+                this.rotation = 0;
+                this.value = type === 'health' ? 25 : (type === 'score' ? 500 : 1);
+                
+                const colors = {
+                    weapon: '#ff6600',
+                    shield: '#00ffff',
+                    health: '#00ff00',
+                    score: '#ffff00'
+                };
+                this.color = colors[type] || '#ffffff';
+            }
+            
+            update() {
+                this.y += this.speed;
+                this.rotation += 0.05;
+                
+                if (this.y > 650) {
+                    this.destroyed = true;
+                }
+            }
+            
+            render(ctx) {
+                ctx.save();
+                ctx.translate(this.x + this.width/2, this.y + this.height/2);
+                ctx.rotate(this.rotation);
+                
+                // 外框
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-this.width/2, -this.height/2, this.width, this.height);
+                
+                // 内部
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = 0.3;
+                ctx.fillRect(-this.width/2 + 2, -this.height/2 + 2, this.width - 4, this.height - 4);
+                
+                // 符号
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const symbols = { weapon: 'W', shield: 'S', health: 'H', score: '$' };
+                ctx.fillText(symbols[this.type] || '?', 0, 0);
+                
+                ctx.restore();
+            }
+            
+            apply(player) {
+                switch (this.type) {
+                    case 'weapon':
+                        player.weaponLevel = Math.min(5, player.weaponLevel + 1);
+                        break;
+                    case 'shield':
+                        player.shieldLevel = Math.min(3, player.shieldLevel + 1);
+                        break;
+                    case 'health':
+                        player.health = Math.min(100, player.health + this.value);
+                        break;
+                }
+            }
+        }
+        
+        // 简化的粒子类
+        class SimpleParticle {
+            constructor(x, y, vx, vy, color, life) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.life = life;
+                this.maxLife = life;
+                this.destroyed = false;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life--;
+                
+                if (this.life <= 0) {
+                    this.destroyed = true;
+                }
+            }
+            
+            render(ctx) {
+                const alpha = this.life / this.maxLife;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x - 1, this.y - 1, 3, 3);
+                ctx.restore();
+            }
+        }
+        
+        // 游戏循环
+        let game = null;
+        
+        function gameLoop(currentTime) {
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            
+            // 更新FPS
+            if (frameCount % 60 === 0) {
+                fps = Math.round(60000 / (deltaTime || 16.67));
+            }
+            frameCount++;
+            
+            if (game) {
+                game.update(deltaTime);
+                game.render();
+                
+                // 更新调试信息
+                debugInfo.innerHTML = `FPS: ${fps} | 敌机: ${game.enemies.length} | 子弹: ${game.bullets.length} | 粒子: ${game.particles.length} | 分数: ${game.score}`;
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 初始化
+        window.addEventListener('load', () => {
+            status.innerHTML = '<span class="warning">正在创建游戏实例...</span>';
+            
+            try {
+                game = new SimpleGame();
+                status.innerHTML = '<span class="success">游戏创建成功！按空格键开始射击</span>';
+                
+                // 开始游戏循环
+                requestAnimationFrame(gameLoop);
+            } catch (error) {
+                status.innerHTML = `<span class="error">游戏创建失败: ${error.message}</span>`;
+                console.error('游戏初始化错误:', error);
+            }
+        });
+        
+        // 错误处理
+        window.addEventListener('error', (e) => {
+            status.innerHTML = `<span class="error">运行时错误: ${e.message}</span>`;
+            console.error('游戏运行时错误:', e);
+        });
+    </script>
+</body>
+</html>

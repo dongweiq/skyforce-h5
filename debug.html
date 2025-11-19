@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>傲气雄鹰 - 调试模式</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #111;
+            color: #fff;
+            font-family: 'Arial', sans-serif;
+        }
+        .debug-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .debug-panel {
+            background: #222;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #444;
+        }
+        .error-log {
+            background: #440000;
+            color: #ff6666;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .success-log {
+            background: #004400;
+            color: #66ff66;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .game-container {
+            border: 2px solid #0066cc;
+            margin: 20px 0;
+        }
+        .control-panel {
+            background: #333;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .debug-button {
+            background: #0066cc;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .debug-button:hover {
+            background: #0088ff;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-ok { background: #00ff00; }
+        .status-error { background: #ff0000; }
+        .status-warning { background: #ffff00; }
+    </style>
+</head>
+<body>
+    <div class="debug-container">
+        <h1>🛠️ 傲气雄鹰 - 调试模式</h1>
+        
+        <div class="debug-panel">
+            <h2>游戏状态监控</h2>
+            <div id="gameStatus">
+                <span class="status-indicator status-warning"></span>
+                游戏未加载
+            </div>
+            <div class="control-panel">
+                <button class="debug-button" onclick="loadGame()">加载游戏</button>
+                <button class="debug-button" onclick="checkGameObjects()">检查对象</button>
+                <button class="debug-button" onclick="testBasicFunctions()">测试功能</button>
+                <button class="debug-button" onclick="clearLogs()">清理日志</button>
+            </div>
+        </div>
+        
+        <div class="debug-panel">
+            <h2>实时错误日志</h2>
+            <div id="errorLog" class="error-log">等待错误信息...</div>
+        </div>
+        
+        <div class="debug-panel">
+            <h2>游戏画面</h2>
+            <iframe id="gameFrame" src="index.html" width="800" height="600" frameborder="0"></iframe>
+        </div>
+        
+        <div class="debug-panel">
+            <h2>快速测试</h2>
+            <div class="control-panel">
+                <button class="debug-button" onclick="createTestEnemy()">创建测试敌机</button>
+                <button class="debug-button" onclick="createTestPowerup()">创建测试道具</button>
+                <button class="debug-button" onclick="testPlayerShoot()">测试玩家射击</button>
+                <button class="debug-button" onclick="testCollision()">测试碰撞检测</button>
+            </div>
+            <div id="testResults" class="success-log">测试结果将显示在这里...</div>
+        </div>
+        
+        <div class="debug-panel">
+            <h2>性能监控</h2>
+            <div id="performanceStats" class="success-log">
+                FPS: -- | 内存: -- | 状态: --
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let gameWindow = null;
+        let errorCount = 0;
+        let successCount = 0;
+        
+        // 重写console.error来捕获错误
+        const originalError = console.error;
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            logError(args.join(' '));
+        };
+        
+        // 监听window错误
+        window.addEventListener('error', (e) => {
+            logError(`错误: ${e.message} 在 ${e.filename}:${e.lineno}:${e.colno}`);
+        });
+        
+        function logError(message) {
+            errorCount++;
+            const errorLog = document.getElementById('errorLog');
+            const timestamp = new Date().toLocaleTimeString();
+            errorLog.innerHTML += `[${timestamp}] ${message}\n`;
+            errorLog.scrollTop = errorLog.scrollHeight;
+            updateStatus('发现错误', 'error');
+        }
+        
+        function logSuccess(message) {
+            successCount++;
+            const testResults = document.getElementById('testResults');
+            testResults.innerHTML = message;
+        }
+        
+        function updateStatus(message, type) {
+            const statusElement = document.getElementById('gameStatus');
+            const indicator = statusElement.querySelector('.status-indicator');
+            
+            statusElement.innerHTML = `
+                <span class="status-indicator status-${type}"></span>
+                ${message}
+            `;
+        }
+        
+        function loadGame() {
+            try {
+                gameWindow = document.getElementById('gameFrame').contentWindow;
+                updateStatus('游戏窗口已加载', 'ok');
+                logSuccess('游戏窗口加载成功');
+                
+                // 等待游戏初始化
+                setTimeout(() => {
+                    checkGameObjects();
+                }, 2000);
+            } catch (error) {
+                logError('游戏加载失败: ' + error.message);
+                updateStatus('加载失败', 'error');
+            }
+        }
+        
+        function checkGameObjects() {
+            if (!gameWindow) {
+                logError('游戏窗口未加载');
+                return;
+            }
+            
+            try {
+                const requiredObjects = [
+                    'Game', 'Player', 'Enemy', 'Boss', 'Bullet', 
+                    'HomingBullet', 'LaserBullet', 'SpreadBullet',
+                    'Powerup', 'PowerupManager', 'Particle', 'EffectText',
+                    'LevelManager', 'EnemyFormation'
+                ];
+                
+                let missingObjects = [];
+                let availableObjects = [];
+                
+                requiredObjects.forEach(objName => {
+                    if (gameWindow[objName]) {
+                        availableObjects.push(objName);
+                    } else {
+                        missingObjects.push(objName);
+                    }
+                });
+                
+                if (missingObjects.length === 0) {
+                    updateStatus('所有游戏对象正常', 'ok');
+                    logSuccess(`✅ 所有 ${availableObjects.length} 个游戏对象都已正确加载`);
+                } else {
+                    updateStatus(`缺少 ${missingObjects.length} 个对象`, 'warning');
+                    logSuccess(`✅ 已加载: ${availableObjects.join(', ')}`);
+                    logError(`❌ 缺少: ${missingObjects.join(', ')}`);
+                }
+                
+                // 检查游戏实例
+                if (gameWindow.game) {
+                    logSuccess('✅ 游戏实例已创建');
+                    checkGameInstance();
+                } else {
+                    logError('❌ 游戏实例未创建');
+                }
+                
+            } catch (error) {
+                logError('对象检查失败: ' + error.message);
+            }
+        }
+        
+        function checkGameInstance() {
+            try {
+                const game = gameWindow.game;
+                const checks = [
+                    { name: '画布上下文', test: () => game.ctx },
+                    { name: '游戏状态', test: () => game.state },
+                    { name: '游戏尺寸', test: () => game.width === 800 && game.height === 600 },
+                    { name: '键盘状态', test: () => game.keys },
+                    { name: '游戏循环', test: () => typeof game.update === 'function' },
+                    { name: '渲染函数', test: () => typeof game.render === 'function' }
+                ];
+                
+                checks.forEach(check => {
+                    const passed = check.test();
+                    if (passed) {
+                        logSuccess(`✅ ${check.name} 正常`);
+                    } else {
+                        logError(`❌ ${check.name} 异常`);
+                    }
+                });
+                
+            } catch (error) {
+                logError('游戏实例检查失败: ' + error.message);
+            }
+        }
+        
+        function testBasicFunctions() {
+            if (!gameWindow || !gameWindow.game) {
+                logError('游戏未加载，无法测试功能');
+                return;
+            }
+            
+            try {
+                const game = gameWindow.game;
+                
+                // 测试创建玩家
+                if (!game.player) {
+                    game.player = new gameWindow.Player(400, 500);
+                    logSuccess('✅ 玩家创建成功');
+                }
+                
+                // 测试创建敌机
+                const testEnemy = new gameWindow.Enemy(100, 100, 'basic');
+                logSuccess('✅ 敌机创建成功');
+                
+                // 测试创建道具
+                const testPowerup = new gameWindow.Powerup(200, 200, 'weapon');
+                logSuccess('✅ 道具创建成功');
+                
+                // 测试创建子弹
+                const testBullet = new gameWindow.Bullet(300, 300, 0, -5, 10, 'player');
+                logSuccess('✅ 子弹创建成功');
+                
+                // 测试创建粒子
+                const testParticle = new gameWindow.Particle(400, 400, 1, -1, '#ff6600', 30);
+                logSuccess('✅ 粒子创建成功');
+                
+                logSuccess('✅ 所有基础功能测试通过');
+                
+            } catch (error) {
+                logError('功能测试失败: ' + error.message);
+            }
+        }
+        
+        function createTestEnemy() {
+            if (!gameWindow || !gameWindow.game) {
+                logError('游戏未加载');
+                return;
+            }
+            
+            try {
+                const game = gameWindow.game;
+                const enemy = new gameWindow.Enemy(Math.random() * 700 + 50, -50, 'basic');
+                game.enemies.push(enemy);
+                logSuccess(`✅ 创建测试敌机 at (${enemy.x}, ${enemy.y})`);
+            } catch (error) {
+                logError('创建敌机失败: ' + error.message);
+            }
+        }
+        
+        function createTestPowerup() {
+            if (!gameWindow || !gameWindow.game) {
+                logError('游戏未加载');
+                return;
+            }
+            
+            try {
+                const game = gameWindow.game;
+                const powerup = new gameWindow.Powerup(Math.random() * 700 + 50, 100, 'weapon');
+                game.powerups.push(powerup);
+                logSuccess(`✅ 创建测试道具 at (${powerup.x}, ${powerup.y})`);
+            } catch (error) {
+                logError('创建道具失败: ' + error.message);
+            }
+        }
+        
+        function testPlayerShoot() {
+            if (!gameWindow || !gameWindow.game || !gameWindow.game.player) {
+                logError('游戏或玩家未加载');
+                return;
+            }
+            
+            try {
+                const game = gameWindow.game;
+                const player = game.player;
+                
+                // 模拟射击
+                player.shoot(game.bullets);
+                logSuccess(`✅ 玩家射击，当前子弹数: ${game.bullets.length}`);
+            } catch (error) {
+                logError('射击测试失败: ' + error.message);
+            }
+        }
+        
+        function testCollision() {
+            if (!gameWindow || !gameWindow.game) {
+                logError('游戏未加载');
+                return;
+            }
+            
+            try {
+                const game = gameWindow.game;
+                
+                // 创建测试对象
+                const obj1 = { x: 100, y: 100, width: 50, height: 50 };
+                const obj2 = { x: 120, y: 120, width: 50, height: 50 };
+                const obj3 = { x: 200, y: 200, width: 50, height: 50 };
+                
+                const collision1 = game.checkCollision(obj1, obj2);
+                const collision2 = game.checkCollision(obj1, obj3);
+                
+                logSuccess(`✅ 碰撞检测: 应该碰撞=${collision1}, 不应该碰撞=${!collision2}`);
+            } catch (error) {
+                logError('碰撞测试失败: ' + error.message);
+            }
+        }
+        
+        function clearLogs() {
+            document.getElementById('errorLog').innerHTML = '错误日志已清理\n';
+            document.getElementById('testResults').innerHTML = '测试结果已清理';
+            errorCount = 0;
+            successCount = 0;
+        }
+        
+        function updatePerformanceStats() {
+            if (!gameWindow || !gameWindow.game) return;
+            
+            try {
+                const game = gameWindow.game;
+                const stats = document.getElementById('performanceStats');
+                
+                const fps = gameWindow.game.fps || 0;
+                const particles = game.particles ? game.particles.length : 0;
+                const enemies = game.enemies ? game.enemies.length : 0;
+                const bullets = game.bullets ? game.bullets.length : 0;
+                
+                stats.innerHTML = `
+                    FPS: ${fps} | 粒子: ${particles} | 敌机: ${enemies} | 子弹: ${bullets} | 
+                    状态: ${game.state} | 错误: ${errorCount} | 成功: ${successCount}
+                `;
+            } catch (error) {
+                // 忽略性能监控错误
+            }
+        }
+        
+        // 定期更新性能统计
+        setInterval(updatePerformanceStats, 1000);
+        
+        // 自动加载游戏
+        window.addEventListener('load', () => {
+            setTimeout(loadGame, 1500);
+        });
+    </script>
+</body>
+</html>

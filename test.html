@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>傲气雄鹰 - 游戏测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #111;
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .test-section {
+            background: #222;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .test-button {
+            background: #0066cc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .test-button:hover {
+            background: #0088ff;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .status.success {
+            background: #004400;
+            color: #00ff00;
+        }
+        .status.error {
+            background: #440000;
+            color: #ff0000;
+        }
+        .status.warning {
+            background: #444400;
+            color: #ffff00;
+        }
+        #gameFrame {
+            border: 2px solid #0066cc;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🎮 傲气雄鹰 - 游戏测试页面</h1>
+        
+        <div class="test-section">
+            <h2>游戏状态</h2>
+            <div id="gameStatus" class="status warning">游戏未加载</div>
+            <button class="test-button" onclick="loadGame()">加载游戏</button>
+            <button class="test-button" onclick="checkGameStatus()">检查状态</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>功能测试</h2>
+            <button class="test-button" onclick="testPlayer()">测试玩家</button>
+            <button class="test-button" onclick="testEnemies()">测试敌机</button>
+            <button class="test-button" onclick="testBullets()">测试子弹</button>
+            <button class="test-button" onclick="testPowerups()">测试道具</button>
+            <button class="test-button" onclick="testBoss()">测试Boss</button>
+            <button class="test-button" onclick="testLevels()">测试关卡</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>性能测试</h2>
+            <button class="test-button" onclick="testPerformance()">性能测试</button>
+            <button class="test-button" onclick="testMemory()">内存测试</button>
+            <button class="test-button" onclick="clearTests()">清理测试</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>游戏画面</h2>
+            <iframe id="gameFrame" src="index.html" width="800" height="600" frameborder="0"></iframe>
+        </div>
+        
+        <div class="test-section">
+            <h2>测试结果</h2>
+            <div id="testResults"></div>
+        </div>
+    </div>
+
+    <script>
+        let gameWindow = null;
+        let testResults = [];
+
+        function loadGame() {
+            try {
+                gameWindow = document.getElementById('gameFrame').contentWindow;
+                updateStatus('游戏窗口已加载', 'success');
+                
+                // 等待游戏初始化
+                setTimeout(() => {
+                    checkGameStatus();
+                }, 2000);
+            } catch (error) {
+                updateStatus('游戏加载失败: ' + error.message, 'error');
+            }
+        }
+
+        function checkGameStatus() {
+            if (!gameWindow) {
+                updateStatus('游戏窗口未加载', 'error');
+                return;
+            }
+
+            try {
+                const tests = [
+                    { name: 'Game对象', check: () => gameWindow.game },
+                    { name: 'LevelManager', check: () => gameWindow.LevelManager },
+                    { name: 'powerupManager', check: () => gameWindow.powerupManager },
+                    { name: '游戏状态', check: () => gameWindow.game && gameWindow.game.state },
+                    { name: '玩家对象', check: () => gameWindow.game && gameWindow.game.player },
+                    { name: '画布上下文', check: () => gameWindow.game && gameWindow.game.ctx }
+                ];
+
+                let allPassed = true;
+                tests.forEach(test => {
+                    const passed = test.check();
+                    addTestResult(`检查 ${test.name}`, passed ? '通过' : '失败', passed);
+                    if (!passed) allPassed = false;
+                });
+
+                updateStatus(allPassed ? '所有核心组件正常' : '部分组件异常', allPassed ? 'success' : 'error');
+            } catch (error) {
+                updateStatus('检查失败: ' + error.message, 'error');
+            }
+        }
+
+        function testPlayer() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('玩家测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                
+                // 创建玩家
+                if (!game.player) {
+                    game.player = new gameWindow.Player(400, 500);
+                }
+
+                // 测试玩家属性
+                const tests = [
+                    { name: '生命值', value: game.player.health, expected: 100 },
+                    { name: '武器等级', value: game.player.weaponLevel, expected: 1 },
+                    { name: '护盾等级', value: game.player.shieldLevel, expected: 0 },
+                    { name: '移动速度', value: game.player.speed, expected: 5 }
+                ];
+
+                let allPassed = true;
+                tests.forEach(test => {
+                    const passed = test.value === test.expected;
+                    addTestResult(`玩家${test.name}`, passed ? '正常' : `异常 (${test.value})`, passed);
+                    if (!passed) allPassed = false;
+                });
+
+                addTestResult('玩家系统', allPassed ? '全部正常' : '部分异常', allPassed);
+            } catch (error) {
+                addTestResult('玩家测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testEnemies() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('敌机测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                
+                // 创建不同类型的敌机
+                const enemyTypes = ['basic', 'fast', 'heavy', 'dive', 'circle'];
+                enemyTypes.forEach(type => {
+                    const enemy = new gameWindow.Enemy(100, -50, type);
+                    addTestResult(`敌机类型 ${type}`, '创建成功', true);
+                });
+
+                // 测试敌机编队
+                const formation = new gameWindow.EnemyFormation('basic', 5, 'line');
+                formation.createFormation();
+                addTestResult('敌机编队', '创建成功', true);
+
+                addTestResult('敌机系统', '测试完成', true);
+            } catch (error) {
+                addTestResult('敌机测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testBullets() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('子弹测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                
+                // 创建不同类型的子弹
+                const bullets = [
+                    new gameWindow.Bullet(100, 100, 0, -5, 10, 'player', '#00ffff'),
+                    new gameWindow.HomingBullet(200, 100, {x: 400, y: 300, destroyed: false}, 15, 'enemy'),
+                    new gameWindow.LaserBullet(300, 100, 20, 'player'),
+                    new gameWindow.SpreadBullet(400, 100, 0.5, 12, 'player')
+                ];
+
+                bullets.forEach((bullet, index) => {
+                    const types = ['普通子弹', '追踪子弹', '激光子弹', '散射子弹'];
+                    addTestResult(`子弹类型 ${types[index]}`, '创建成功', true);
+                });
+
+                addTestResult('子弹系统', '测试完成', true);
+            } catch (error) {
+                addTestResult('子弹测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testPowerups() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('道具测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                
+                // 创建不同类型的道具
+                const powerupTypes = ['weapon', 'shield', 'health', 'score', 'multishot', 'speed', 'bomb'];
+                powerupTypes.forEach(type => {
+                    const powerup = new gameWindow.Powerup(100, 100, type);
+                    addTestResult(`道具类型 ${type}`, '创建成功', true);
+                });
+
+                addTestResult('道具系统', '测试完成', true);
+            } catch (error) {
+                addTestResult('道具测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testBoss() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('Boss测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                
+                // 创建不同类型的Boss
+                const bossTypes = ['mini_boss', 'defense_boss', 'final_boss'];
+                bossTypes.forEach(type => {
+                    const boss = new gameWindow.Boss(400, 100, type);
+                    addTestResult(`Boss类型 ${type}`, '创建成功', true);
+                });
+
+                addTestResult('Boss系统', '测试完成', true);
+            } catch (error) {
+                addTestResult('Boss测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testLevels() {
+            if (!gameWindow || !gameWindow.LevelManager) {
+                addTestResult('关卡测试', 'LevelManager未加载', false);
+                return;
+            }
+
+            try {
+                const LevelManager = gameWindow.LevelManager;
+                
+                // 测试所有关卡
+                for (let i = 1; i <= 5; i++) {
+                    LevelManager.loadLevel(i);
+                    const info = LevelManager.getLevelInfo();
+                    addTestResult(`关卡 ${i}`, info ? `加载成功: ${info.name}` : '加载失败', !!info);
+                }
+
+                addTestResult('关卡系统', '测试完成', true);
+            } catch (error) {
+                addTestResult('关卡测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testPerformance() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('性能测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                const startTime = performance.now();
+                
+                // 模拟大量对象
+                for (let i = 0; i < 100; i++) {
+                    game.particles.push(new gameWindow.Particle(
+                        Math.random() * 800,
+                        Math.random() * 600,
+                        Math.random() * 4 - 2,
+                        Math.random() * 4 - 2,
+                        '#ff6600',
+                        30
+                    ));
+                }
+
+                const endTime = performance.now();
+                const duration = endTime - startTime;
+                
+                addTestResult('性能测试', `创建100个粒子耗时: ${duration.toFixed(2)}ms`, duration < 50);
+            } catch (error) {
+                addTestResult('性能测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function testMemory() {
+            if (!gameWindow || !gameWindow.game) {
+                addTestResult('内存测试', '游戏未加载', false);
+                return;
+            }
+
+            try {
+                const game = gameWindow.game;
+                const initialParticleCount = game.particles.length;
+                
+                // 创建大量临时对象
+                for (let i = 0; i < 200; i++) {
+                    game.particles.push(new gameWindow.Particle(0, 0, 0, 0, '#ffffff', 1));
+                }
+                
+                // 清理
+                game.particles = game.particles.filter(p => !p.destroyed);
+                
+                const finalParticleCount = game.particles.length;
+                const cleaned = finalParticleCount <= initialParticleCount + 10;
+                
+                addTestResult('内存清理', cleaned ? '正常' : '可能内存泄漏', cleaned);
+            } catch (error) {
+                addTestResult('内存测试', '错误: ' + error.message, false);
+            }
+        }
+
+        function clearTests() {
+            testResults = [];
+            document.getElementById('testResults').innerHTML = '';
+            addTestResult('清理测试', '已清理所有测试结果', true);
+        }
+
+        function updateStatus(message, type) {
+            const statusElement = document.getElementById('gameStatus');
+            statusElement.textContent = message;
+            statusElement.className = `status ${type}`;
+        }
+
+        function addTestResult(testName, result, passed) {
+            const resultElement = document.createElement('div');
+            resultElement.className = `status ${passed ? 'success' : 'error'}`;
+            resultElement.innerHTML = `<strong>${testName}:</strong> ${result}`;
+            
+            document.getElementById('testResults').appendChild(resultElement);
+            
+            testResults.push({
+                name: testName,
+                result: result,
+                passed: passed,
+                timestamp: new Date().toLocaleTimeString()
+            });
+        }
+
+        // 自动加载游戏
+        window.addEventListener('load', () => {
+            setTimeout(loadGame, 1000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>傲气雄鹰 - 简化测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #111;
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+        .test-results {
+            background: #222;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .success { color: #00ff00; }
+        .error { color: #ff6666; }
+        .warning { color: #ffff00; }
+        .info { color: #00ffff; }
+    </style>
+</head>
+<body>
+    <h1>傲气雄鹰 - 简化功能测试</h1>
+    <div id="testResults" class="test-results">
+        正在加载游戏组件...
+    </div>
+    
+    <script>
+        const results = document.getElementById('testResults');
+        
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = type;
+            div.innerHTML = message;
+            results.appendChild(div);
+        }
+        
+        function testGameComponents() {
+            log('=== 开始游戏组件测试 ===', 'info');
+            
+            try {
+                // 测试基本对象是否存在
+                const components = [
+                    'Game', 'Player', 'Enemy', 'Boss', 'Bullet',
+                    'Powerup', 'Particle', 'LevelManager'
+                ];
+                
+                components.forEach(component => {
+                    if (window[component]) {
+                        log(`✅ ${component} 已定义`, 'success');
+                    } else {
+                        log(`❌ ${component} 未定义`, 'error');
+                    }
+                });
+                
+                // 测试游戏实例创建
+                if (window.Game) {
+                    log('正在创建游戏实例...', 'info');
+                    const game = new Game();
+                    log(`✅ 游戏实例创建成功: ${game.width}x${game.height}`, 'success');
+                    
+                    // 测试玩家创建
+                    if (window.Player) {
+                        log('正在创建玩家实例...', 'info');
+                        const player = new Player(400, 500);
+                        log(`✅ 玩家创建成功: 生命值${player.health}, 武器等级${player.weaponLevel}`, 'success');
+                    }
+                    
+                    // 测试敌机创建
+                    if (window.Enemy) {
+                        log('正在创建敌机实例...', 'info');
+                        const enemy = new Enemy(100, 100, 'basic');
+                        log(`✅ 敌机创建成功: 类型${enemy.type}, 生命值${enemy.health}`, 'success');
+                    }
+                    
+                    // 测试道具创建
+                    if (window.Powerup) {
+                        log('正在创建道具实例...', 'info');
+                        const powerup = new Powerup(200, 200, 'weapon');
+                        log(`✅ 道具创建成功: 类型${powerup.type}`, 'success');
+                    }
+                }
+                
+                log('=== 测试完成 ===', 'info');
+                
+            } catch (error) {
+                log(`❌ 测试失败: ${error.message}`, 'error');
+                console.error('详细错误:', error);
+            }
+        }
+        
+        // 延迟执行测试，确保所有脚本加载完成
+        setTimeout(testGameComponents, 1000);
+    </script>
+    
+    <!-- 加载所有游戏脚本 -->
+    <script src="src/game.js"></script>
+    <script src="src/player.js"></script>
+    <script src="src/enemy.js"></script>
+    <script src="src/boss.js"></script>
+    <script src="src/bullet.js"></script>
+    <script src="src/powerup.js"></script>
+    <script src="src/level.js"></script>
+    <script src="src/main.js"></script>
+</body>
+</html>

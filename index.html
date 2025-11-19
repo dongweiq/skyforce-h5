@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>傲气雄鹰 - Sky Force</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            position: relative;
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff;
+        }
+        
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(180deg, #001122 0%, #003366 50%, #001144 100%);
+        }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .hud {
+            position: absolute;
+            color: #00ffff;
+            font-size: 16px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        
+        #score {
+            top: 10px;
+            left: 10px;
+        }
+        
+        #health {
+            top: 10px;
+            right: 10px;
+        }
+        
+        #level {
+            top: 35px;
+            left: 10px;
+        }
+        
+        #weaponLevel {
+            top: 60px;
+            left: 10px;
+        }
+        
+        #shieldLevel {
+            top: 85px;
+            left: 10px;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ff0000;
+            font-size: 48px;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.8);
+        }
+        
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #00ffff;
+            z-index: 20;
+        }
+        
+        #startScreen h1 {
+            font-size: 48px;
+            margin-bottom: 30px;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.8);
+        }
+        
+        #startButton {
+            padding: 15px 30px;
+            font-size: 24px;
+            background: linear-gradient(45deg, #0066cc, #0099ff);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+        
+        #startButton:hover {
+            background: linear-gradient(45deg, #0099ff, #00ccff);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ffff;
+            font-size: 24px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="ui">
+            <div id="score" class="hud">分数: 0</div>
+            <div id="health" class="hud">生命值: 100</div>
+            <div id="level" class="hud">关卡: 1</div>
+            <div id="weaponLevel" class="hud">武器等级: 1</div>
+            <div id="shieldLevel" class="hud">护盾等级: 0</div>
+            <div id="gameOver">
+                <div>游戏结束</div>
+                <div style="font-size: 24px; margin-top: 20px;">最终分数: <span id="finalScore">0</span></div>
+                <div style="font-size: 18px; margin-top: 10px;">按空格键重新开始</div>
+            </div>
+        </div>
+        <div id="startScreen">
+            <h1>傲气雄鹰</h1>
+            <button id="startButton">开始游戏</button>
+            <div style="margin-top: 20px; font-size: 14px;">
+                使用方向键或WASD移动，空格键射击
+            </div>
+        </div>
+    </div>
+    
+    <script src="src/game.js"></script>
+    <script src="src/player.js"></script>
+    <script src="src/enemy.js"></script>
+    <script src="src/bullet.js"></script>
+    <script src="src/powerup.js"></script>
+    <script src="src/boss.js"></script>
+    <script src="src/level.js"></script>
+    <script src="src/main.js"></script>
+</body>
+</html>
